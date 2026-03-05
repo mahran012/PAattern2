@@ -1,0 +1,95 @@
+version: '3.8'
+
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:latest
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:latest
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  mongodb:
+    image: mongo:5
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+
+  trader-service:
+    build: ./trader-service
+    ports:
+      - "3001:3001"
+    depends_on:
+      - kafka
+      - mongodb
+    environment:
+      - NODE_ENV=production
+      - DB_URL=mongodb://mongodb:27017/traderdb
+      - KAFKA_BROKERS=kafka:9092
+      - PORT=3001
+
+  subscription-service:
+    build: ./subscription-service
+    ports:
+      - "3002:3002"
+    depends_on:
+      - kafka
+      - mongodb
+    environment:
+      - NODE_ENV=production
+      - DB_URL=mongodb://mongodb:27017/subdb
+      - KAFKA_BROKERS=kafka:9092
+      - PORT=3002
+
+  exchange-proxy-service:
+    build: ./exchange-proxy-service
+    ports:
+      - "3003:3003"
+    depends_on:
+      - kafka
+    environment:
+      - NODE_ENV=production
+      - KAFKA_BROKERS=kafka:9092
+      - PORT=3003
+
+  accounting-service:
+    build: ./accounting-service
+    ports:
+      - "3004:3004"
+    depends_on:
+      - kafka
+      - mongodb
+    environment:
+      - NODE_ENV=production
+      - DB_URL=mongodb://mongodb:27017/accountdb
+      - KAFKA_BROKERS=kafka:9092
+      - PORT=3004
+
+  copy-engine-service:
+    build: ./copy-engine-service
+    ports:
+      - "3005:3005"
+    depends_on:
+      - kafka
+      - mongodb
+    environment:
+      - NODE_ENV=production
+      - DB_URL=mongodb://mongodb:27017/copyenginedb
+      - KAFKA_BROKERS=kafka:9092
+      - PORT=3005
+
+volumes:
+  mongodb_data:
